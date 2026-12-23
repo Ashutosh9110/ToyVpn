@@ -1,0 +1,35 @@
+
+What's built:
+
+main.go: the toyvpn command (genkey, pubkey, server, client).
+handshake.go: the handshake. Each side proves it holds its key, and every session gets fresh keys (forward secrecy).
+session.go and replay.go: the packet encryption, plus a replay window that refuses duplicated packets but accepts out-of-order ones.
+tun_linux.go: the TUN device, a fake network card where Linux hands raw IP packets to the program.
+tunnel.go: the packet pump, plus keepalive (holds NAT open) and roaming (follows a client whose IP changes).
+setup.sh, teardown.sh and run.sh: the lab scripts. Every step is checked on its own.
+Makefile and README.md: build and key commands, and a table mapping each file to the concept it teaches.
+What was verified:
+
+go vet and go test -race pass. The tests cover:
+keys and encryption both ways;
+a wrong-key handshake being refused;
+a replayed handshake message being refused;
+every flipped byte being detected;
+old-session packets being rejected;
+16 copies of one packet fired at once, 200 times, with exactly one getting through each time;
+a full end-to-end run over real UDP, using fake TUN devices.
+The tests can fail. Removing the replay check made the parallel test fail. Disabling the handshake MAC check made two tests fail. Both changes were put back and everything is green again.
+make keys creates the private keys as readable by you only.
+
+
+
+Your steps:
+
+
+cd ~/Desktop/Projects/VPN
+make test && make keys
+sudo ./lab/setup.sh
+./lab/run.sh server      # terminal 1
+./lab/run.sh client      # terminal 2
+sudo ip netns exec vpn-web python3 -m http.server 8080 --bind 172.16.0.2   # terminal 3
+sudo ip netns exec vpn-client curl -s http://172.16.0.2:8080/              # terminal 4
